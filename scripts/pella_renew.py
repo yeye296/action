@@ -107,18 +107,50 @@ class PellaAutoRenew:
             EC.presence_of_element_located((by, value))
         )
 
+
     def extract_expiry_days(self, page_source):
-        match = re.search(r"Your server expires in\s*(\d+)D\s*(\d+)H\s*(\d+)M", page_source)
-        if match:
-            d, h, m = int(match.group(1)), int(match.group(2)), int(match.group(3))
-            return f"{d}天{h}时{m}分", d + h/24 + m/1440
-            
-        match = re.search(r"Your server expires in\s*(\d+)D", page_source)
-        if match:
-            d = int(match.group(1))
-            return f"{d}天", float(d)
-            
-        return "无法提取", -1.0
+        if not page_source:
+            return "未知", 0.0
+
+        # 兼容：
+        # 1. 前缀：Expires in / Server expires in / Your server expires in（忽略大小写）
+        # 2. 单位：任意天/时/分/秒组合（如 1d 10h 49m、1d 10h、1d、10h 49m、45m、30s）
+        # 3. 写法：d/D/day(s)、h/H/hr(s)/hour(s)、m/M/min(s)/minute(s)、s/S/sec(s)/second(s)，支持逗号或空格分隔
+        pattern = (
+            r"(?:(?:Your\s+)?server\s+)?expires\s+in\s*"
+            r"(?=\d+\s*(?:days?|hrs?|hours?|mins?|minutes?|secs?|seconds?|[dhms])\b)"
+            r"(?:(\d+)\s*(?:days?|d)\b)?"
+            r"(?:\s*,?\s*(\d+)\s*(?:hours?|hrs?|h)\b)?"
+            r"(?:\s*,?\s*(\d+)\s*(?:minutes?|mins?|m)\b)?"
+            r"(?:\s*,?\s*(\d+)\s*(?:seconds?|secs?|s)\b)?"
+        )
+
+        match = re.search(pattern, page_source, re.IGNORECASE)
+        if not match:
+            # 兜底：去除 HTML 标签、注释（如 React 的 <!-- -->）和 &nbsp;，应对跨标签拆分文本的情况
+            clean_text = re.sub(r"<!--[\s\S]*?-->|<[^>]+>|&nbsp;", " ", page_source)
+            clean_text = re.sub(r"\s+", " ", clean_text)
+            match = re.search(pattern, clean_text, re.IGNORECASE)
+
+        if match and any(match.groups()):
+            d = int(match.group(1)) if match.group(1) else 0
+            h = int(match.group(2)) if match.group(2) else 0
+            m = int(match.group(3)) if match.group(3) else 0
+            s = int(match.group(4)) if match.group(4) else 0
+
+            parts = []
+            if match.group(1) is not None:
+                parts.append(f"{d}天")
+            if match.group(2) is not None:
+                parts.append(f"{h}时")
+            if match.group(3) is not None:
+                parts.append(f"{m}分")
+            if match.group(4) is not None:
+                parts.append(f"{s}秒")
+
+            return "".join(parts), float(d + h / 24 + m / 1440 + s / 86400)
+
+        return "未知", 0.0
 
     def find_and_click_button(self):
         selectors = [
@@ -389,16 +421,22 @@ class PellaAutoRenew:
         try:
             selector = "a[href*='/renew/']:not(.opacity-50):not(.pointer-events-none)"
             count = 0
+            visited_urls = set()
             original = self.driver.current_window_handle
-            
-            while True:
+
+            while count < 10:
                 buttons = self.driver.find_elements(By.CSS_SELECTOR, selector)
-                if not buttons:
+                target_urls = [
+                    b.get_attribute('href') for b in buttons
+                    if b.get_attribute('href') and b.get_attribute('href') not in visited_urls
+                ]
+                if not target_urls:
                     break
 
-                url = buttons[0].get_attribute('href')
+                url = target_urls[0]
+                visited_urls.add(url)
                 logger.info(f"续期 #{count + 1}")
-                
+
                 self.driver.execute_script("window.open(arguments[0]);", url)
                 time.sleep(1)
                 self.driver.switch_to.window(self.driver.window_handles[-1])
@@ -406,7 +444,7 @@ class PellaAutoRenew:
                 self.driver.close()
                 self.driver.switch_to.window(original)
                 count += 1
-                
+
                 self.driver.get(self.server_url)
                 time.sleep(3)
 
