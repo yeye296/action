@@ -234,7 +234,7 @@ class PellaAutoRenew:
             """, element, value)
         
         try:
-            email_input = self.wait_for_element_present(By.CSS_SELECTOR, "input[name='identifier']", 15)
+            email_input = self.wait_for_element_present(By.CSS_SELECTOR, "input[name='email']", 15)
             js_set_value(email_input, self.email)
             if email_input.get_attribute('value') != self.email:
                 email_input.clear()
@@ -243,22 +243,22 @@ class PellaAutoRenew:
         except Exception as e:
             raise Exception(f"❌ 输入邮箱失败: {e}")
             
-        try:
-            time.sleep(1)
-            if not self.find_and_click_button():
-                raise Exception("❌ 无法点击Continue按钮")
+        # try:
+        #     time.sleep(1)
+        #     if not self.find_and_click_button():
+        #         raise Exception("❌ 无法点击Continue按钮")
             
-            password_input = self.wait_for_password_field(timeout=15)
-            if not password_input:
-                error = self.check_for_error()
-                if error:
-                    raise Exception(f"❌ 登录错误: {error}")
-                raise Exception("❌ 密码框未出现")
+        #     password_input = self.wait_for_password_field(timeout=15)
+        #     if not password_input:
+        #         error = self.check_for_error()
+        #         if error:
+        #             raise Exception(f"❌ 登录错误: {error}")
+        #         raise Exception("❌ 密码框未出现")
             
-            logger.info("✅ 进入密码步骤")
-            time.sleep(1)
-        except Exception as e:
-            raise Exception(f"❌ 第一步失败: {e}")
+        #     logger.info("✅ 进入密码步骤")
+        #     time.sleep(1)
+        # except Exception as e:
+        #     raise Exception(f"❌ 第一步失败: {e}")
 
         try:
             password_input = self.wait_for_element_present(By.CSS_SELECTOR, "input[type='password']", 10)
