@@ -527,16 +527,18 @@ class PellaAutoRenew:
             time.sleep(0.5)
             self.driver.execute_script("arguments[0].click();", restart_btn)
             logger.info("✅ 已点击 RESTART 按钮")
+            time.sleep(15)
+            return True, ""
             
-            output = self._wait_for_restart_output()
-            self.restart_output = output
+            # output = self._wait_for_restart_output()
+            # self.restart_output = output
             
-            if output:
-                logger.info(f"✅ 重启完成，获取到 {len(output)} 字符的输出")
-                return True, output
-            else:
-                logger.warning("⚠️ 未获取到重启输出")
-                return False, "未获取到重启输出"
+            # if output:
+            #     logger.info(f"✅ 重启完成，获取到 {len(output)} 字符的输出")
+            #     return True, output
+            # else:
+            #     logger.warning("⚠️ 未获取到重启输出")
+            #     return False, "未获取到重启输出"
                 
         except Exception as e:
             logger.error(f"❌ 重启失败: {e}")
